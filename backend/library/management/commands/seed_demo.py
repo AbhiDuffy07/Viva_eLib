@@ -77,7 +77,7 @@ ISBNS = {
     "The Time Machine": "9780141439976",
     "The Jungle Book": "9780141325293",
     "Gitanjali": "9780684839349",
-    "The Adventures of Sherlock Holmes": "9780140439076",
+    "The Adventures of Sherlock Holmes": "9780140437713",
 }
 LIBRARIES = [
     # Invented names. Most sample books are in the first one.

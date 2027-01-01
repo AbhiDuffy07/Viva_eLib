@@ -12,7 +12,7 @@ export default function BookRow({ name, books }) {
     <section className="row">
       <header>
         <h2>{name}</h2>
-        <span>{books.length} books</span>
+        <Link to={`/ebooks?topic=${encodeURIComponent(name)}`}>See all</Link>
         <button className="tool" onClick={() => slide(-1)}><Icon name="back" /><span className="hidden">Back along {name}</span></button>
         <button className="tool" onClick={() => slide(1)}><Icon name="next" /><span className="hidden">Further along {name}</span></button>
       </header>

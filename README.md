@@ -17,7 +17,7 @@ One app for any library. Join a library online instead of on paper, borrow its p
 
 **Read and listen: free, no card and no due date**
 
-- **142 complete books are stored in the project**, so they open with no internet. Search covers all of Project Gutenberg, about 79,000 books.
+- **142 complete books are stored in the project**, so they open with no internet. Search is built in and covers all of Project Gutenberg, more than 77,000 books.
 - **The reader** turns pages like an e-reader. It has text size, three page colours, three fonts, bookmarks, highlights with notes, a dictionary and read aloud, and it remembers your page.
 - **Audiobooks** come from LibriVox, with chapters, speed and a sleep timer. They keep playing while you look around.
 
@@ -133,7 +133,7 @@ cd backend
 .venv\Scripts\python manage.py test
 ```
 
-48 tests cover borrowing, the queue, late fees, emails, roles, keeping libraries apart, loading CSV files, opening all 142 stored books, highlights, and what happens when an outside service is down.
+49 tests cover borrowing, the queue, late fees, emails, roles, keeping libraries apart, loading CSV files, opening all 142 stored books, highlights, and what happens when an outside service is down.
 
 ## Emails
 
@@ -149,4 +149,4 @@ The sample libraries are invented.
 
 ## Where the books come from
 
-No API keys are needed. Ebooks come from [Project Gutenberg](https://www.gutenberg.org), searched through [Gutendex](https://gutendex.com) and downloaded from [GITenberg](https://github.com/GITenberg). Ebook covers come from Project Gutenberg and printed book covers from [Open Library](https://openlibrary.org). Audiobooks are recorded by volunteers at [LibriVox](https://librivox.org). Word meanings come from [dictionaryapi.dev](https://dictionaryapi.dev). Older books are free of copyright in the United States; check the rules in your own country.
+No API keys are needed. Ebooks come from [Project Gutenberg](https://www.gutenberg.org), with its catalogue from [DataHub](https://github.com/datasets/gutenberg-catalogue) and texts from [GITenberg](https://github.com/GITenberg). Ebook covers come from Project Gutenberg and printed book covers from [Open Library](https://openlibrary.org). Audiobooks are recorded by volunteers at [LibriVox](https://librivox.org). Word meanings come from [dictionaryapi.dev](https://dictionaryapi.dev). Older books are free of copyright in the United States; check the rules in your own country.

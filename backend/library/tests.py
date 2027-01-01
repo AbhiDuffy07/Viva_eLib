@@ -365,20 +365,19 @@ in_memory = override_settings(
 class ReadingTest(LibraryTest):
     ALICE = 11
 
-    def test_gutenberg_search(self):
-        body = {"count": 1, "next": None, "results": [
-            {"id": 1342, "title": "Pride and Prejudice", "authors": [{"name": "Austen, Jane"}], "formats": {}}
-        ]}
-        with patch("library.ebooks.httpx.get", return_value=answer(body)):
-            data = self.client.get("/api/ebooks?search=austen").data
-        self.assertEqual(data["source"], "gutenberg")
-        self.assertEqual(data["results"][0]["author"], "Jane Austen")
+    def test_search_covers_all_of_project_gutenberg_without_the_internet(self):
+        with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectError("offline")):
+            bronte = self.client.get("/api/ebooks?search=emily bronte").data
+            all_books = self.client.get("/api/ebooks").data
+        self.assertEqual(bronte["results"][0]["title"], "Wuthering Heights")  # typed without the dots
+        self.assertGreater(all_books["count"], 60_000)
+        self.assertTrue(all_books["more"])
+        self.assertEqual(self.client.get("/api/ebooks?search=zzzzqq").data["count"], 0)
 
-    def test_search_still_works_when_gutenberg_is_down(self):
-        with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectTimeout("slow")):
-            data = self.client.get("/api/ebooks?search=wells").data
-        self.assertEqual(data["source"], "built_in")
-        self.assertGreaterEqual(len(data["results"]), 4)
+    def test_a_kind_starts_with_its_own_stored_shelf(self):
+        data = self.client.get("/api/ebooks?topic=Detective stories").data
+        self.assertEqual(data["results"][0]["shelf"], "Detective stories")
+        self.assertGreater(data["count"], len(ebooks.shelves()[1]["books"]))
 
     def test_a_visitor_can_read_a_stored_book_with_no_internet(self):
         with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectError("offline")):
@@ -393,7 +392,7 @@ class ReadingTest(LibraryTest):
         with patch("library.ebooks.httpx.get", return_value=answer(text)) as get:
             first = self.client.get("/api/ebooks/14").data
             self.client.get("/api/ebooks/14")
-        self.assertEqual(first["title"], "A Small Book")
+        self.assertIn("CIA World Factbook", first["title"])
         self.assertEqual(get.call_count, 1)
 
     def test_a_book_that_cannot_load_says_so(self):
@@ -401,6 +400,9 @@ class ReadingTest(LibraryTest):
             reply = self.client.get("/api/ebooks/14")
         self.assertEqual(reply.status_code, 503)
         self.assertIn("internet", reply.data["detail"])
+
+    def test_a_number_that_is_no_book_says_so(self):
+        self.assertIn("no book", self.client.get("/api/ebooks/999999999").data["detail"])
 
     def test_your_place_is_saved_for_you_alone(self):
         url = f"/api/places/read/{self.ALICE}"

@@ -39,7 +39,7 @@ export default function Ebooks() {
           {shelves?.map(s => <BookRow key={s.name} {...s} />)}
           <section className="more-books">
             <h2>Looking for something else?</h2>
-            <p>These shelves are kept in the library itself. Search also covers the whole of Project Gutenberg.</p>
+            <p>These shelves open even without internet. Search covers all of Project Gutenberg, more than 77,000 books.</p>
             <Link className="button quiet" to="/ebooks?search=">Browse everything</Link>
           </section>
         </>
@@ -58,11 +58,8 @@ function Results() {
   };
   return (
     <>
-      <Notice
-        bad={error?.message}
-        good={data?.source === 'built_in' && 'Project Gutenberg is not answering right now, so this shows the books kept in the library itself.'}
-      />
-      {!data && !error && <p role="status">Searching Project Gutenberg…</p>}
+      <Notice bad={error?.message} />
+      {!data && !error && <p role="status">Searching…</p>}
       {data && <p role="status">{data.count ? `${NUMBER.format(data.count)} ${data.count === 1 ? 'book' : 'books'} found` : 'Nothing found. Try the author’s last name.'}</p>}
       <ul className="grid">
         {data?.results.map(book => (

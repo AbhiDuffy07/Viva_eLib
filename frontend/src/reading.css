@@ -27,7 +27,7 @@
 .row { display: grid; gap: 0.9rem; min-width: 0; }
 .row > header { display: flex; align-items: center; gap: 1rem; }
 .row h2 { margin: 0; }
-.row > header > span { color: var(--soft); margin-right: auto; }
+.row > header > a { margin-right: auto; }
 .row ul { display: grid; grid-auto-flow: column; grid-auto-columns: 8.75rem; gap: 1.25rem; overflow-x: auto; padding: 0.3rem 0.2rem 1rem; scroll-snap-type: x proximity; scrollbar-width: thin; }
 .row li { scroll-snap-align: start; }
 .row .tile { font-size: 0.95rem; }
