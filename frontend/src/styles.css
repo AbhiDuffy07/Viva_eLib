@@ -149,8 +149,8 @@ th, td { padding: 0.7rem 1rem 0.7rem 0; border-bottom: 1px solid var(--line); wh
 .columns li { flex: 1; min-width: 0; display: grid; grid-template-rows: 1.5rem 9rem 1.5rem; justify-items: center; align-items: end; }
 .column { width: 100%; height: calc(var(--part) * 100%); min-height: 2px; background: var(--stamp); }
 .count { font-weight: 700; } .when { font-size: 0.85rem; color: var(--soft); white-space: nowrap; }
-.bars { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
-.bars li { display: grid; grid-template-columns: minmax(8rem, 1fr) 1.3fr 2ch; gap: 1rem; align-items: center; line-height: 1.25; }
+.most { display: grid; gap: 0.6rem; margin-top: 1.25rem; }
+.most li { display: grid; grid-template-columns: minmax(8rem, 1fr) 1.3fr 2ch; gap: 1rem; align-items: center; line-height: 1.25; }
 .bar { height: 1.2rem; width: calc(var(--part) * 100%); background: var(--green); }
 
 @media (max-width: 760px) {

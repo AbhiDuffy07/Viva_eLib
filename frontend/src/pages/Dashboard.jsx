@@ -51,7 +51,7 @@ export default function Dashboard() {
         </section>
         <section>
           <h2>Borrowed most</h2>
-          <ol className="bars">
+          <ol className="most">
             {data.most_borrowed.map(b => (
               <li key={b.id}>
                 <span>{b.title}</span>
