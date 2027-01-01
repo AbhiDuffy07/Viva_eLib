@@ -146,7 +146,7 @@ With `EMAIL_HOST` empty, emails are printed in the server window. Fill in the ma
 
 I first made this project in December 2025. This version is from January 2027, and I built it with Claude Code.
 
-Not done yet: it is not hosted anywhere, and there is no online payment for late fees.
+Not done yet: there is no online payment for late fees, and the live demo uses SQLite with sample data that resets when the server restarts.
 
 The sample libraries are invented.
 
