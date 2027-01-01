@@ -29,9 +29,9 @@ export default function Dashboard() {
 
   return (
     <main className="page">
-      <h1>Dashboard</h1>
+      <h1>{data.library}</h1>
       <p className="lead">
-        {data.on_loan} of {data.copies} copies are out. {data.overdue} late, {data.waiting} {data.waiting === 1 ? 'person' : 'people'} waiting,
+        {data.members} {data.members === 1 ? 'member' : 'members'}. {data.on_loan} of {data.copies} copies are out. {data.overdue} late, {data.waiting} {data.waiting === 1 ? 'person' : 'people'} waiting,
         and {rupees(data.fees_paise)} collected in late fees.
       </p>
 

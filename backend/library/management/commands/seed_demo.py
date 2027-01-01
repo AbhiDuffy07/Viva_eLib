@@ -1,4 +1,4 @@
-"""Fills an empty database with sample books, four kinds of account and some past loans."""
+"""Fills an empty database with two made-up libraries, their books, staff, readers and loans."""
 
 from datetime import timedelta
 
@@ -7,7 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from django.utils import timezone
 
-from library.models import Book, Loan, QueueEntry, User
+from library.models import Book, Library, Loan, Membership, QueueEntry, User
 
 PASSWORD = "reading-room-7"  # sample accounts on your own machine only
 
@@ -37,14 +37,31 @@ BOOKS = [
     ("Sapiens", "Yuval Noah Harari", "History", 2011, 2, "A fast walk through seventy thousand years of people."),
     ("A Brief History of Time", "Stephen Hawking", "Science", 1988, 2, "Black holes and the beginning of everything, for readers without the maths."),
     ("The Code Book", "Simon Singh", "Science", 1999, 1, "Secret writing from Mary Queen of Scots to quantum keys."),
+    ("The Adventures of Sherlock Holmes", "Arthur Conan Doyle", "Classics", 1892, 1, "Twelve cases, one violin and a great deal of tobacco."),
+    ("Gitanjali", "Rabindranath Tagore", "Classics", 1912, 1, "The song offerings that won Asia its first Nobel Prize in Literature."),
+    ("Pride and Prejudice", "Jane Austen", "Classics", 1813, 1, "Two people are wrong about each other, and everyone else has an opinion."),
+    ("The Jungle Book", "Rudyard Kipling", "Classics", 1894, 1, "A boy raised by wolves learns the law of the jungle."),
+    ("The Time Machine", "H. G. Wells", "Classics", 1895, 1, "An inventor visits the year 802,701 and does not like what he finds."),
+    ("Dracula", "Bram Stoker", "Classics", 1897, 1, "A solicitor's business trip goes badly."),
 ]
+LIBRARIES = [
+    # Invented names. Most sample books are in the first one.
+    ("Riverside College Library", "Bengaluru", "Block B, ground floor"),
+    ("Lakeview Public Library", "Mysuru", "Lake Road, next to the bus stand"),
+]
+AT_LAKEVIEW = {  # title: copies
+    "Gitanjali": 2, "Malgudi Days": 3, "The Jungle Book": 2, "Wings of Fire": 2, "Dune": 1,
+    "The Martian": 1, "India After Gandhi": 2, "The Alchemist": 1, "Dracula": 1,
+}
 PEOPLE = [
-    ("admin", "Anand", "admin"),
-    ("librarian", "Leela", "librarian"),
-    ("asha", "Asha", "member"),
-    ("ravi", "Ravi", "member"),
-    ("meera", "Meera", "member"),
-    ("kabir", "Kabir", "member"),
+    # username, name, role, works at, has cards for
+    ("admin", "Anand", "admin", 0, [0]),
+    ("librarian", "Leela", "librarian", 0, [0]),
+    ("lakeview", "Nila", "admin", 1, [1]),
+    ("asha", "Asha", "member", None, [0, 1]),
+    ("ravi", "Ravi", "member", None, [0]),
+    ("meera", "Meera", "member", None, [0]),
+    ("kabir", "Kabir", "member", None, [0]),
 ]
 # title, person, borrowed this many days ago, kept for this many days (None = still out)
 LOANS = [
@@ -57,6 +74,7 @@ LOANS = [
     ("Wings of Fire", "asha", 13, 6), ("Wings of Fire", "meera", 12, 9),
     ("Malgudi Days", "kabir", 11, 5), ("Malgudi Days", "ravi", 8, 4),
     ("Sapiens", "meera", 11, 7), ("Clean Code", "kabir", 10, 6),
+    ("The Adventures of Sherlock Holmes", "meera", 6, None),
     ("Clean Code", "ravi", 9, 3), ("1984", "asha", 7, 4),
     ("Dune", "meera", 6, 3), ("Introduction to Algorithms", "asha", 6, 4),
     ("Wings of Fire", "kabir", 5, 2), ("Introduction to Algorithms", "kabir", 4, 2),
@@ -74,15 +92,25 @@ class Command(BaseCommand):
         if Book.objects.exists() or User.objects.exists():
             raise CommandError("The database already has data. Nothing was changed.")
 
-        Book.objects.bulk_create(
-            Book(title=t, author=a, genre=g, year=y, total_copies=c, description=d)
-            for t, a, g, y, c, d in BOOKS
-        )
-        for username, name, role in PEOPLE:
-            User.objects.create_user(
-                username, f"{username}@example.com", PASSWORD, first_name=name, role=role
+        riverside, lakeview = libraries = [
+            Library.objects.create(name=n, city=c, address=a) for n, c, a in LIBRARIES
+        ]
+        for library, copies_of in ((riverside, None), (lakeview, AT_LAKEVIEW)):
+            Book.objects.bulk_create(
+                Book(
+                    library=library, title=t, author=a, genre=g, year=y, description=d,
+                    total_copies=copies_of[t] if copies_of else c,
+                )
+                for t, a, g, y, c, d in BOOKS
+                if copies_of is None or t in copies_of
             )
-        books = {b.title: b for b in Book.objects.all()}
+        for username, name, role, works_at, cards in PEOPLE:
+            user = User.objects.create_user(
+                username, f"{username}@example.com", PASSWORD, first_name=name, role=role,
+                library=None if works_at is None else libraries[works_at],
+            )
+            Membership.objects.bulk_create(Membership(library=libraries[i], user=user) for i in cards)
+        books = {b.title: b for b in riverside.books.all()}
         people = {u.username: u for u in User.objects.all()}
         today = timezone.localdate()
         for title, person, ago, kept in LOANS:
@@ -97,6 +125,6 @@ class Command(BaseCommand):
         QueueEntry.objects.create(book=books["The Martian"], user=people["kabir"])
         QueueEntry.objects.create(book=books["The Martian"], user=people["ravi"])
         self.stdout.write(
-            f"Added {len(BOOKS)} books. Sign in as admin, librarian or asha. "
+            "Added 2 sample libraries. Sign in as admin, librarian, asha, or lakeview. "
             f"Password for all: {PASSWORD}"
         )

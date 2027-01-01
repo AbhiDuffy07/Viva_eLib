@@ -25,10 +25,12 @@ export function AuthProvider({ children }) {
     setUser(await api('auth/me'));
   }
 
+  const refresh = async () => setUser(await api('auth/me'));
+
   function signOut() {
     token.clear();
     setUser(null);
   }
 
-  return <Auth value={{ user, ready, signIn, signOut }}>{children}</Auth>;
+  return <Auth value={{ user, ready, signIn, signOut, refresh }}>{children}</Auth>;
 }

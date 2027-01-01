@@ -14,10 +14,10 @@ export default function Home() {
       <section className="hero">
         <div className="hero-text">
           <h1>Every book has a next reader.</h1>
-          <p>Borrow it, pass it on, and the library remembers who is waiting.</p>
+          <p>Join your library online and borrow its printed books. Or open a free ebook or audiobook right now.</p>
           <div className="actions">
-            <Link className="button" to="/books">Browse the books</Link>
-            <Link className="button quiet" to="/ebooks">Read free ebooks</Link>
+            <Link className="button" to="/libraries">Find your library</Link>
+            <Link className="button quiet" to="/ebooks">Read and listen</Link>
           </div>
         </div>
         {/* Every spine is a real book from the database. */}
@@ -39,11 +39,11 @@ export default function Home() {
         <dl>
           <div>
             <dt>The member</dt>
-            <dd>Borrows up to three books, joins queues and sees every due date in one place.</dd>
+            <dd>Joins a library in one press, borrows up to three of its books and sees every due date.</dd>
           </div>
           <div>
             <dt>The librarian</dt>
-            <dd>Takes returns, adds books and copies. Late fees work themselves out at ₹2 a day.</dd>
+            <dd>Lends by card number, takes returns and loads the book list. Late fees work themselves out at ₹2 a day.</dd>
           </div>
           <div>
             <dt>The admin</dt>
@@ -53,10 +53,11 @@ export default function Home() {
       </section>
 
       <section className="closing">
-        <h2>Can’t wait for your turn?</h2>
-        <p>Thousands of older books are free to read right now, from Project Gutenberg.</p>
+        <h2>And a reading room that never closes</h2>
+        <p>Separate from the printed books: free ebooks with bookmarks, highlights and your own page settings, and audiobooks that keep playing while you look around.</p>
         <div className="actions">
-          <Link className="button light" to="/ebooks">Read free ebooks</Link>
+          <Link className="button light" to="/ebooks">Open an ebook</Link>
+          <Link className="button clear" to="/audiobooks">Play an audiobook</Link>
           {!user && <Link className="button clear" to="/sign-up">Create an account</Link>}
         </div>
       </section>

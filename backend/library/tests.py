@@ -8,14 +8,21 @@ import httpx
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
+from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
 
-from .models import Book, Loan, QueueEntry, User
+from . import booktext, ebooks
+from .models import Book, Library, Loan, Mark, Membership, Place, QueueEntry, User
 
 
-def make_user(name, role="member"):
-    return User.objects.create_user(name, f"{name}@example.com", "reading-room-7", role=role)
+def make_user(name, role="member", works_at=None, cards=()):
+    user = User.objects.create_user(
+        name, f"{name}@example.com", "reading-room-7", role=role, library=works_at
+    )
+    for library in cards:
+        Membership.objects.create(user=user, library=library)
+    return user
 
 
 def signed_in(user):
@@ -27,10 +34,20 @@ def signed_in(user):
 class LibraryTest(APITestCase):
     def setUp(self):
         cache.clear()
-        self.asha, self.ravi, self.meera = (make_user(n) for n in ("asha", "ravi", "meera"))
-        self.librarian = make_user("leela", "librarian")
-        self.admin = make_user("anand", "admin")
-        self.book = Book.objects.create(title="Dune", author="Frank Herbert", genre="Fiction")
+        self.home = Library.objects.create(name="Riverside College Library", city="Bengaluru")
+        self.other = Library.objects.create(name="Lakeview Public Library", city="Mysuru")
+        self.asha, self.ravi, self.meera = (
+            make_user(n, cards=[self.home]) for n in ("asha", "ravi", "meera")
+        )
+        self.librarian = make_user("leela", "librarian", self.home)
+        self.admin = make_user("anand", "admin", self.home)
+        self.stranger = make_user("nila", "admin", self.other)
+        self.book = self.add_book("Dune", "Frank Herbert")
+
+    def add_book(self, title, author="A", library=None, **more):
+        return Book.objects.create(
+            library=library or self.home, title=title, author=author, genre="Fiction", **more
+        )
 
     def borrow(self, user, book=None):
         return signed_in(user).post(f"/api/books/{(book or self.book).pk}/borrow")
@@ -65,7 +82,7 @@ class BorrowingTest(LibraryTest):
 
     def test_three_books_is_the_limit(self):
         for n in range(4):
-            book = Book.objects.create(title=f"Book {n}", author="A", genre="Fiction")
+            book = self.add_book(f"Book {n}")
             reply = self.borrow(self.asha, book)
         self.assertEqual(reply.status_code, 409)
         self.assertEqual(Loan.objects.count(), 3)
@@ -187,7 +204,7 @@ class RoleTest(LibraryTest):
 class ListsTest(LibraryTest):
     def test_the_book_list_is_two_queries_however_many_books(self):
         for n in range(10):
-            Book.objects.create(title=f"Book {n}", author="A", genre="Fiction")
+            self.add_book(f"Book {n}")
         with self.assertNumQueries(2):  # one to count the pages, one for the books
             self.client.get("/api/books")
 
@@ -198,16 +215,238 @@ class ListsTest(LibraryTest):
         self.assertEqual(data["loans_per_day"][-1]["loans"], 1)
         self.assertEqual(len(data["loans_per_day"]), 14)
 
-    def test_ebooks_from_gutenberg(self):
-        body = {"results": [{"id": 1342, "title": "Pride and Prejudice", "authors": [{"name": "Austen, Jane"}], "formats": {}}]}
-        reply = httpx.Response(200, json=body, request=httpx.Request("GET", "https://gutendex.com"))
-        with patch("library.ebooks.httpx.get", return_value=reply):
+
+class ManyLibrariesTest(LibraryTest):
+    """One app, many libraries. Nobody may reach into a library they do not work at."""
+
+    def test_joining_gives_a_card_and_joining_twice_gives_the_same_one(self):
+        first = signed_in(self.asha).post(f"/api/libraries/{self.other.pk}/join").data
+        again = signed_in(self.asha).post(f"/api/libraries/{self.other.pk}/join").data
+        self.assertEqual(first["number"], again["number"])
+        self.assertTrue(first["number"].startswith("LPL-"))
+
+    def test_no_borrowing_without_a_card(self):
+        book = self.add_book("Emma", library=self.other)
+        reply = self.borrow(self.asha, book)
+        self.assertEqual(reply.status_code, 409)
+        self.assertIn("Join Lakeview Public Library first", reply.data["detail"])
+
+    def test_the_limit_is_per_library(self):
+        for n in range(3):
+            self.borrow(self.asha, self.add_book(f"Book {n}"))
+        Membership.objects.create(user=self.asha, library=self.other)
+        reply = self.borrow(self.asha, self.add_book("Emma", library=self.other))
+        self.assertEqual(reply.status_code, 201)
+
+    def test_lending_over_the_counter_by_card_number(self):
+        card = self.asha.cards.get().number
+        desk = signed_in(self.librarian)
+        loan = desk.post("/api/loans", {"card": card.lower(), "book": self.book.pk})
+        self.assertEqual(loan.status_code, 201)
+        self.assertEqual(Loan.objects.get().user, self.asha)
+        for wrong in ("RCL-99999", "LPL-" + card[4:], "hello", ""):
+            reply = desk.post("/api/loans", {"card": wrong, "book": self.book.pk})
+            self.assertEqual(reply.status_code, 409)
+        sneaky = signed_in(self.asha).post("/api/loans", {"card": card, "book": self.book.pk})
+        self.assertEqual(sneaky.status_code, 403)
+
+    def test_staff_cannot_touch_another_librarys_books_loans_or_numbers(self):
+        loan = self.borrow(self.asha).data["id"]
+        nila = signed_in(self.stranger)
+        self.assertEqual(nila.post(f"/api/loans/{loan}/return").status_code, 404)
+        self.assertEqual(
+            nila.patch(f"/api/books/{self.book.pk}", {"total_copies": 9}).status_code, 404
+        )
+        self.assertEqual(nila.get("/api/loans").data["count"], 0)
+        self.assertEqual(nila.get("/api/dashboard").data["on_loan"], 0)
+        self.assertEqual(nila.get("/api/users").data["count"], 1)  # only herself
+        self.assertEqual(
+            nila.patch(f"/api/users/{self.asha.pk}", {"role": "librarian"}).status_code, 404
+        )
+
+    def test_a_new_book_goes_to_the_librarians_own_library(self):
+        sent = {"title": "Emma", "author": "Jane Austen", "genre": "Fiction", "total_copies": 1,
+                "library": self.other.pk}
+        book = signed_in(self.librarian).post("/api/books", sent).data
+        self.assertEqual(book["library"], self.home.pk)
+
+    def test_adding_a_library_makes_you_its_admin_only(self):
+        reply = signed_in(self.asha).post("/api/libraries", {"name": "Hill Library", "city": "Ooty"})
+        self.assertEqual(reply.status_code, 201)
+        self.asha.refresh_from_db()
+        self.assertEqual((self.asha.role, self.asha.library_id), ("admin", reply.data["id"]))
+        again = signed_in(self.asha).post("/api/libraries", {"name": "Second", "city": "Ooty"})
+        self.assertEqual(again.status_code, 409)
+
+    def test_a_book_page_says_where_else_it_is_free(self):
+        self.borrow(self.asha)
+        self.add_book("Dune", "Frank Herbert", library=self.other)
+        data = self.client.get(f"/api/books/{self.book.pk}").data
+        self.assertEqual([b["library_name"] for b in data["also_at"]], ["Lakeview Public Library"])
+
+
+class ImportTest(LibraryTest):
+    def load(self, text, user=None):
+        return signed_in(user or self.librarian).post("/api/books/import", {"csv": text})
+
+    def test_loads_new_books_and_reports_bad_rows(self):
+        reply = self.load(
+            "\ufeffBook Name,Author,Category,Qty\nEmma,Jane Austen,Classics,2\n,Nobody,X,1\nKim,Rudyard Kipling,Classics,many\n"
+        )
+        self.assertEqual(reply.data["added"], 1)
+        self.assertEqual([p["row"] for p in reply.data["problems"]], [3, 4])
+        book = Book.objects.get(title="Emma")
+        self.assertEqual((book.library, book.total_copies), (self.home, 2))
+
+    def test_loading_again_updates_copies_and_serves_the_queue(self):
+        self.borrow(self.asha)
+        self.queue(self.ravi)
+        with self.captureOnCommitCallbacks(execute=True):
+            reply = self.load("title,author,copies\nDUNE,frank  herbert,2\n")
+        self.assertEqual((reply.data["added"], reply.data["updated"]), (0, 1))
+        self.assertEqual(len(mail.outbox), 1)  # the new copy went to Ravi
+
+    def test_needs_the_right_columns_and_the_right_person(self):
+        self.assertEqual(self.load("a,b\n1,2\n").status_code, 400)
+        self.assertEqual(self.load("title,author\nX,Y\n", self.asha).status_code, 403)
+
+
+class ChaptersTest(SimpleTestCase):
+    def test_every_stored_book_opens_with_chapters(self):
+        """All the built-in books, so a broken file can never reach a reader."""
+        self.assertGreaterEqual(len(ebooks.built_in()), 100)
+        for number in ebooks.built_in():
+            about, text = ebooks._load(number)
+            chapters = booktext.parse(text)
+            kept = sum(c["words"] for c in chapters) / len(text.split())
+            with self.subTest(about["title"]):
+                self.assertGreater(kept, 0.88)
+                self.assertLess(max(c["words"] for c in chapters), 20_500)
+                self.assertNotIn("gutenberg", " ".join(c["title"] for c in chapters).lower())
+
+    def test_contents_page_verse_and_shouting(self):
+        text = (
+            "*** START OF THIS EBOOK ***\nA Book\n\nCHAPTER I. THE FIRST\n\nCHAPTER II. THE SECOND\n\n"
+            + "CHAPTER I. THE FIRST\n\n" + "word " * 400 + "\n\nRoses are red\nViolets are blue\n\n"
+            + "CHAPTER II. THE SECOND\n\n" + "word " * 400 + "\n\nIII\n\n" + "word " * 400
+            + "\n*** END OF THIS EBOOK ***\nlicence"
+        )
+        chapters = booktext.parse(text)
+        self.assertEqual(
+            [c["title"] for c in chapters], ["Chapter I. The First", "Chapter II. The Second", "Chapter III"]
+        )
+        self.assertEqual(chapters[0]["paragraphs"][-1], "Roses are red\nViolets are blue")
+        self.assertNotIn("licence", str(chapters))
+
+
+def answer(body, status=200):
+    if isinstance(body, str):
+        return httpx.Response(status, text=body, request=httpx.Request("GET", "https://example.com"))
+    return httpx.Response(status, json=body, request=httpx.Request("GET", "https://example.com"))
+
+
+MEMORY = "django.core.cache.backends.locmem.LocMemCache"
+in_memory = override_settings(
+    CACHES={"default": {"BACKEND": MEMORY}, "texts": {"BACKEND": MEMORY, "LOCATION": "texts"}}
+)
+
+
+@in_memory
+class ReadingTest(LibraryTest):
+    ALICE = 11
+
+    def test_gutenberg_search(self):
+        body = {"count": 1, "next": None, "results": [
+            {"id": 1342, "title": "Pride and Prejudice", "authors": [{"name": "Austen, Jane"}], "formats": {}}
+        ]}
+        with patch("library.ebooks.httpx.get", return_value=answer(body)):
             data = self.client.get("/api/ebooks?search=austen").data
         self.assertEqual(data["source"], "gutenberg")
         self.assertEqual(data["results"][0]["author"], "Jane Austen")
 
-    def test_ebooks_still_work_when_gutenberg_is_down(self):
+    def test_search_still_works_when_gutenberg_is_down(self):
         with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectTimeout("slow")):
             data = self.client.get("/api/ebooks?search=wells").data
-        self.assertEqual(data["source"], "saved")
-        self.assertEqual(len(data["results"]), 2)
+        self.assertEqual(data["source"], "built_in")
+        self.assertGreaterEqual(len(data["results"]), 4)
+
+    def test_a_visitor_can_read_a_stored_book_with_no_internet(self):
+        with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectError("offline")):
+            book = self.client.get(f"/api/ebooks/{self.ALICE}").data
+            chapter = self.client.get(f"/api/ebooks/{self.ALICE}/chapters/0").data
+        self.assertEqual(book["title"], "Alice’s Adventures in Wonderland")
+        self.assertIn("White Rabbit", " ".join(chapter["paragraphs"]))
+        self.assertEqual(self.client.get(f"/api/ebooks/{self.ALICE}/chapters/99").status_code, 404)
+
+    def test_other_books_are_downloaded_once(self):
+        text = "Title: A Small Book\nAuthor: Some One\n\n*** START OF X ***\n" + "word " * 50 + "\n*** END OF X"
+        with patch("library.ebooks.httpx.get", return_value=answer(text)) as get:
+            first = self.client.get("/api/ebooks/14").data
+            self.client.get("/api/ebooks/14")
+        self.assertEqual(first["title"], "A Small Book")
+        self.assertEqual(get.call_count, 1)
+
+    def test_a_book_that_cannot_load_says_so(self):
+        with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectError("offline")):
+            reply = self.client.get("/api/ebooks/14")
+        self.assertEqual(reply.status_code, 503)
+        self.assertIn("internet", reply.data["detail"])
+
+    def test_your_place_is_saved_for_you_alone(self):
+        url = f"/api/places/read/{self.ALICE}"
+        where = {"part": 2, "position": 7, "percent": 20}
+        self.assertEqual(self.client.put(url, where).status_code, 401)
+        signed_in(self.asha).put(url, where)
+        signed_in(self.asha).put(url, {**where, "part": 3})
+        self.assertEqual(Place.objects.count(), 1)
+        self.assertEqual(signed_in(self.asha).get(f"/api/ebooks/{self.ALICE}").data["place"]["part"], 3)
+        self.assertIsNone(signed_in(self.ravi).get(f"/api/ebooks/{self.ALICE}").data["place"])
+
+    def test_a_highlight_is_copied_from_the_book_itself(self):
+        asha = signed_in(self.asha)
+        url = f"/api/ebooks/{self.ALICE}/marks"
+        mark = {"kind": "highlight", "part": 0, "paragraph": 0, "start": 0, "end": 5, "quote": "fake"}
+        made = asha.post(url, mark).data
+        self.assertEqual(made["quote"], ebooks.open_book(self.ALICE)["chapters"][0]["paragraphs"][0][:5].strip())
+        self.assertEqual(asha.post(url, {**mark, "paragraph": 99999}).status_code, 400)
+        self.assertEqual(asha.post(url, {**mark, "end": 0}).status_code, 400)
+        self.assertEqual(signed_in(self.ravi).delete(f"/api/marks/{made['id']}").status_code, 404)
+        asha.patch(f"/api/marks/{made['id']}", {"note": "Opening line"})
+        self.assertEqual(Mark.objects.get().note, "Opening line")
+
+
+@in_memory
+class AudiobookTest(LibraryTest):
+    # The shape of a real LibriVox answer, shortened.
+    BOOK = {
+        "id": "200", "title": "Alice's Adventures in Wonderland", "language": "English",
+        "url_text_source": "https://www.gutenberg.org/etext/11", "num_sections": "2",
+        "totaltimesecs": 1375, "authors": [{"first_name": "Lewis", "last_name": "Carroll"}],
+        "coverart_jpg": "http://archive.org/download/a/a.jpg",
+        "sections": [
+            {"title": "Chapter 1", "playtime": "640", "readers": [{"display_name": "K. M."}],
+             "listen_url": "https://www.archive.org/download/a/1.mp3"},
+            {"title": "Elsewhere", "playtime": "1", "listen_url": "https://evil.example/x.mp3"},
+        ],
+    }
+
+    def test_one_audiobook_plays_only_from_trusted_sites(self):
+        with patch("library.audiobooks.httpx.get", return_value=answer({"books": [self.BOOK]})):
+            book = self.client.get("/api/audiobooks/200").data
+        self.assertEqual([s["title"] for s in book["sections"]], ["Chapter 1"])
+        self.assertEqual(book["sections"][0]["seconds"], 640)
+        self.assertEqual(book["cover"], "https://archive.org/download/a/a.jpg")
+
+    def test_an_ebook_finds_its_own_recording(self):
+        wrong = {**self.BOOK, "id": "9", "url_text_source": "https://www.gutenberg.org/etext/111"}
+        with patch("library.audiobooks.httpx.get", return_value=answer({"books": [wrong, self.BOOK]})):
+            found = self.client.get("/api/ebooks/11/recordings").data
+        self.assertEqual([b["id"] for b in found], [200])
+
+    def test_nothing_found_is_empty_and_down_is_said_plainly(self):
+        with patch("library.audiobooks.httpx.get", return_value=answer({"error": "none"}, 404)):
+            self.assertEqual(self.client.get("/api/audiobooks?search=zzz").data["results"], [])
+        with patch("library.audiobooks.httpx.get", side_effect=httpx.ConnectTimeout("slow")):
+            reply = self.client.get("/api/audiobooks?search=emma")
+        self.assertEqual(reply.status_code, 503)
+        self.assertIn("read aloud", reply.data["detail"])

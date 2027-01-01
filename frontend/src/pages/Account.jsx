@@ -8,7 +8,7 @@ import Notice from '../components/Notice.jsx';
 // Sign in and sign up share one form. A new account is always a member; the server decides that.
 export default function Account({ isNew }) {
   const { user, signIn } = useAuth();
-  const from = useLocation().state?.from || '/books';
+  const from = useLocation().state?.from || '/libraries';
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   if (user) return <Navigate to={from} replace />;

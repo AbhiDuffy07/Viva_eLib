@@ -1,6 +1,10 @@
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 
+import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
 import Cover from '../components/Cover.jsx';
+import LibraryCard from '../components/LibraryCard.jsx';
 import Notice from '../components/Notice.jsx';
 import { useApi } from '../hooks.js';
 
@@ -9,11 +13,14 @@ function availability(book) {
   return book.waiting ? `All out, ${book.waiting} waiting` : 'All out';
 }
 
+// One library: join it, then look through the printed books in that building.
 export default function Books() {
+  const { id } = useParams();
+  const library = useApi(`libraries/${id}`);
   // The search lives in the address bar, so a search can be shared or bookmarked.
   const [params, setParams] = useSearchParams();
-  const { data, error } = useApi(`books?${params}`);
-  const genres = useApi('genres').data;
+  const { data, error } = useApi(`books?library=${id}&${params}`);
+  const genres = useApi(`genres?library=${id}`).data;
 
   function change(name, value) {
     const next = new URLSearchParams(params);
@@ -30,9 +37,17 @@ export default function Books() {
   }
   const page = Number(params.get('page') || 1);
 
+  if (library.error) return <main className="page"><Notice bad={library.error.message} /><Link to="/libraries">All libraries</Link></main>;
   return (
     <main className="page">
-      <h1>Books</h1>
+      <div className="library-head">
+        <div>
+          <h1>{library.data?.name ?? '…'}</h1>
+          <p className="lead">{library.data && [library.data.address, library.data.city].filter(Boolean).join(', ')}</p>
+        </div>
+        <Card library={id} />
+      </div>
+      <h2>Books in this library</h2>
       <form className="filters" role="search" onSubmit={e => e.preventDefault()}>
         <label>
           Title or author
@@ -68,4 +83,24 @@ export default function Books() {
       )}
     </main>
   );
+}
+
+// The reader's card for this library, or a way to get one.
+function Card({ library }) {
+  const { user, ready } = useAuth();
+  const { pathname } = useLocation();
+  if (!ready) return null;
+  if (!user) return <Link className="button" to="/sign-in" state={{ from: pathname }}>Sign in to join</Link>;
+  return <MyCard library={library} />;
+}
+
+function MyCard({ library }) {
+  const { user } = useAuth();
+  const { data, reload } = useApi('my-cards');
+  const [error, setError] = useState(null);
+  const card = data?.find(c => String(c.library) === library);
+  const join = () => api(`libraries/${library}/join`, { method: 'POST' }).then(reload, problem => setError(problem.message));
+  if (!data) return null;
+  if (!card) return <div><button className="button" onClick={join}>Join this library</button><Notice bad={error} /></div>;
+  return <LibraryCard card={card} name={user.first_name || user.username} />;
 }

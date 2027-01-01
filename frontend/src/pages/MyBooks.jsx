@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { api } from '../api.js';
+import { useAuth } from '../auth.jsx';
+import LibraryCard from '../components/LibraryCard.jsx';
 import Notice from '../components/Notice.jsx';
 import { day, daysUntil, rupees } from '../format.js';
 import { useApi } from '../hooks.js';
@@ -15,6 +17,8 @@ function dueText(loan) {
 
 export default function MyBooks() {
   const { data, error, reload } = useApi('my-books');
+  const { user } = useAuth();
+  const cards = useApi('my-cards').data;
   const [message, setMessage] = useState({});
 
   async function act(path, method, good) {
@@ -32,17 +36,24 @@ export default function MyBooks() {
 
   return (
     <main className="page">
-      <h1>My books</h1>
+      <h1>My cards and books</h1>
       <Notice good={message.good} bad={message.bad || error?.message} />
 
-      <h2>With you now</h2>
-      {data && now.length === 0 && <p>You have no books right now. <Link to="/books">Find one to borrow</Link>.</p>}
+      <h2>Library cards</h2>
+      {cards?.length === 0 && <p>You have not joined a library yet. <Link to="/libraries">Find yours</Link>.</p>}
+      <ul className="slips">
+        {cards?.map(c => <li key={c.library}><Link className="plain" to={`/libraries/${c.library}`}><LibraryCard card={c} name={user.first_name || user.username} /></Link></li>)}
+      </ul>
+
+      <h2>Printed books with you now</h2>
+      {data && now.length === 0 && <p>You have no library books right now.</p>}
       <ul className="slips">
         {now.map(loan => (
           <li key={loan.id} className={daysUntil(loan.due_on) < 0 ? 'due-slip late' : 'due-slip'}>
             <Link to={`/books/${loan.book}`}>{loan.book_title}</Link>
             <span className="stamp on">{day(loan.due_on)}</span>
             <span>{dueText(loan)}</span>
+            <span>{loan.library_name}</span>
           </li>
         ))}
       </ul>
@@ -75,7 +86,7 @@ export default function MyBooks() {
 
       {before.length > 0 && (
         <>
-          <h2>Read before</h2>
+          <h2>Returned</h2>
           <ul className="rows">
             {before.map(loan => (
               <li key={loan.id}>

@@ -12,13 +12,67 @@ from django.db import transaction
 from django.utils import timezone
 
 from . import emails
-from .models import Book, Loan, QueueEntry
+from .models import Book, Library, Loan, Membership, QueueEntry, User
 
 Status = QueueEntry.Status
 
 
 class RuleBroken(Exception):
     """A library rule said no. The message is safe to show to the user."""
+
+
+# --- Libraries and cards ----------------------------------------------------
+
+
+@transaction.atomic
+def open_library(user, **about):
+    """Put a library on Viva eLib. Whoever adds it runs it."""
+    user = User.objects.select_for_update().get(pk=user.pk)
+    if user.library_id:
+        raise RuleBroken("You already work at a library here.")
+    if Library.objects.filter(name__iexact=about["name"], city__iexact=about["city"]).exists():
+        raise RuleBroken("A library with this name is already here. Ask its admin to add you.")
+    library = Library.objects.create(**about)
+    user.library, user.role = library, User.Role.ADMIN
+    user.save(update_fields=["library", "role"])
+    join_library(user, library)
+    return library
+
+
+def join_library(user, library):
+    """A card at the counter without the paper form. Joining twice gives the same card back."""
+    card, _ = Membership.objects.get_or_create(user=user, library=library)
+    return card
+
+
+def find_card(library, number):
+    """The card a reader shows at the counter, such as RCL-00042."""
+    digits = number.strip().rpartition("-")[2]
+    card = library.members.filter(pk=int(digits)).first() if digits.isdecimal() else None
+    if card is None or card.number.lower() != number.strip().lower():
+        raise RuleBroken("No card with this number in your library.")
+    return card
+
+
+def _check_card(user, book):
+    if not Membership.objects.filter(user=user, library=book.library_id).exists():
+        raise RuleBroken(f"Join {book.library.name} first. It is free.")
+
+
+@transaction.atomic
+def change_role(admin, person_id, role):
+    person = User.objects.select_for_update().get(pk=person_id)
+    if person == admin:
+        raise RuleBroken("You cannot change your own role.")
+    if person.library_id not in (None, admin.library_id):
+        raise RuleBroken("This person works at another library.")
+    person.role = role
+    person.library = None if role == User.Role.MEMBER else admin.library
+    person.save(update_fields=["role", "library"])
+    return person
+
+
+# --- Borrowing --------------------------------------------------------------
 
 
 def free_copies(book):
@@ -31,14 +85,16 @@ def free_copies(book):
 @transaction.atomic
 def borrow(user, book_id):
     book = Book.objects.select_for_update().get(pk=book_id)
+    _check_card(user, book)
     _refresh_holds(book)
 
-    active = user.loans.filter(returned_on__isnull=True)
+    active = user.loans.filter(returned_on__isnull=True, book__library=book.library_id)
     if active.filter(book=book).exists():
         raise RuleBroken("You already have this book.")
     if active.count() >= settings.MAX_ACTIVE_LOANS:
         raise RuleBroken(
-            f"You can have {settings.MAX_ACTIVE_LOANS} books at a time. Return one first."
+            f"You can have {settings.MAX_ACTIVE_LOANS} books from one library at a time. "
+            "Return one first."
         )
 
     hold = book.queue.filter(user=user, status=Status.READY).first()
@@ -60,6 +116,7 @@ def borrow(user, book_id):
 @transaction.atomic
 def join_queue(user, book_id):
     book = Book.objects.select_for_update().get(pk=book_id)
+    _check_card(user, book)
     _refresh_holds(book)
 
     if user.loans.filter(book=book, returned_on__isnull=True).exists():
