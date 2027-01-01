@@ -132,7 +132,7 @@ export function Voice({ settings, change, voice, toggle, onClose }) {
           {SLEEPS.map(m => <option key={m} value={m}>{m} minutes</option>)}
         </select>
       </label>
-      <p className="small">A new speed or voice starts with the next sentence.</p>
+      <p className="fine">A new speed or voice starts with the next sentence.</p>
     </Panel>
   );
 }

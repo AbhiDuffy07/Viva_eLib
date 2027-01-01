@@ -443,6 +443,15 @@ class AudiobookTest(LibraryTest):
             found = self.client.get("/api/ebooks/11/recordings").data
         self.assertEqual([b["id"] for b in found], [200])
 
+    def test_your_place_in_an_audiobook_is_saved(self):
+        where = {"part": 1, "position": 95.5, "percent": 40}
+        with patch("library.audiobooks.httpx.get", return_value=answer({"books": [self.BOOK]})):
+            signed_in(self.asha).put("/api/places/listen/200", where)
+            place = signed_in(self.asha).get("/api/audiobooks/200").data["place"]
+        self.assertEqual((place["part"], place["position"], place["percent"]), (1, 95.5, 40))
+        shelf = signed_in(self.asha).get("/api/my-shelf").data["places"]
+        self.assertEqual(shelf[0]["title"], "Alice's Adventures in Wonderland")
+
     def test_nothing_found_is_empty_and_down_is_said_plainly(self):
         with patch("library.audiobooks.httpx.get", return_value=answer({"error": "none"}, 404)):
             self.assertEqual(self.client.get("/api/audiobooks?search=zzz").data["results"], [])

@@ -4,7 +4,7 @@
 .header .header-sub { padding: 0.35rem var(--side); background: #0f3a34; gap: 0.25rem 1.75rem; }
 .header-sub a { font-size: 0.98rem; }
 .icon { width: 1.4rem; height: 1.4rem; display: block; flex: none; }
-.small { font-size: 0.92rem; color: var(--soft); }
+.fine { font-size: 0.92rem; color: var(--soft); }
 .button .icon { display: inline-block; vertical-align: -0.35em; }
 
 /* Libraries and cards */
@@ -118,7 +118,7 @@ input[type='range'] { padding: 0; border: 0; background: none; accent-color: var
 .panel .button { justify-self: start; }
 .panel select, .words textarea { background: transparent; color: inherit; border-color: currentColor; }
 .panel option { color: #16283a; background: #fff; }
-.panel .small { color: inherit; opacity: 0.8; }
+.panel .fine { color: inherit; opacity: 0.8; }
 .tabs { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
 .tabs button { padding: 0.5rem 0; border: 0; border-bottom: 3px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; }
 .tabs [aria-pressed='true'] { border-color: currentColor; font-weight: 700; }
@@ -144,6 +144,9 @@ input[type='range'] { padding: 0; border: 0; background: none; accent-color: var
 
 @media (max-width: 760px) {
   .header-main { padding-block: 0.8rem; }
+  .header .header-sub { flex-wrap: nowrap; gap: 1.1rem; overflow-x: auto; white-space: nowrap; }
+  .header-sub a { font-size: 0.95rem; }
+  .book-page .cover-title { font-size: 1.3rem; }
   .reader-top .tool span:not(.hidden) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .reader-top .tool { padding: 0.25rem; }
   .turn { display: none; }

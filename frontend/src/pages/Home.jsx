@@ -8,6 +8,8 @@ import { useApi } from '../hooks.js';
 export default function Home() {
   const { user } = useAuth();
   const { data } = useApi('books');
+  // Two libraries can own the same title. One spine is enough here.
+  const spines = data && [...new Map(data.results.map(b => [b.title, b])).values()];
 
   return (
     <main className="home">
@@ -22,7 +24,7 @@ export default function Home() {
         </div>
         {/* Every spine is a real book from the database. */}
         <ul className="shelf" aria-label="Books on the shelf">
-          {data?.results.map(book => (
+          {spines?.map(book => (
             <li key={book.id} style={{ '--tall': `${74 + ((book.id * 37) % 24)}%`, '--wide': 1 + ((book.id * 13) % 5) / 6 }}>
               <Link className={`spine cloth-${clothFor(book.id)}`} to={`/books/${book.id}`} title={`${book.title}, ${book.author}`}>
                 <span>{book.title}</span>

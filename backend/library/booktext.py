@@ -142,11 +142,11 @@ def _clean(block):
     lines = [" ".join(line.split()) for line in block.strip("\n").split("\n")]
     lines = [line for line in lines if line]
     is_verse = len(lines) > 1 and max(map(len, lines)) < VERSE_WIDTH
-    return ("\n" if is_verse else " ").join(lines).replace("_", "")
+    return ("\n" if is_verse else " ").join(lines).replace("_", "").replace("--", "—")
 
 
 def _tidy_title(title):
-    title = re.sub(r"\s*-{3,}.*$", "", title).replace("_", "").strip(" .")
+    title = re.sub(r"\s*-{3,}.*$", "", title).replace("_", "").replace("--", "—").strip(" .")
     if _NUMBER.match(title):
         return f"Chapter {title}"
     lead = _LEAD.match(title)

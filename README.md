@@ -1,25 +1,35 @@
 # Viva eLib
 
-A library website where people borrow books, wait their turn in a fair queue and read free ebooks.
+One app for any library. Join a library online instead of on paper, borrow its printed books, and let the app keep track of them. It also has a separate reading room with free ebooks and audiobooks.
 
 ![The home page: a shelf where every spine is a real book in the database](docs/home.webp)
 
-## What it does
+## Two separate halves
+
+**Library: printed books in real buildings**
 
 | Who | Can do |
 | --- | --- |
-| Visitor | Search the books, read free ebooks from Project Gutenberg |
-| Member | Borrow up to 3 books, join a queue, see due dates and late fees |
-| Librarian | Take books back, add books and copies |
-| Admin | See the dashboard, decide who works at the desk |
+| Member | Join any library and get a card number, borrow up to 3 books from each, join a queue, see due dates and late fees |
+| Librarian | Lend by card number, take books back, load the whole book list from an Excel (CSV) file |
+| Library admin | See that library's dashboard, choose who works at the desk |
+| Library owner | Add a library and become its admin |
 
-| The story on the home page | Books |
+**Read and listen: free, no card and no due date**
+
+- **142 complete books are stored in the project**, so they open with no internet. Search covers all of Project Gutenberg, about 79,000 books.
+- **The reader** turns pages like an e-reader. It has text size, three page colours, three fonts, bookmarks, highlights with notes, a dictionary and read aloud, and it remembers your page.
+- **Audiobooks** come from LibriVox, with chapters, speed and a sleep timer. They keep playing while you look around.
+
+| The reader | Ebook shelves |
 | --- | --- |
-| ![A book opens as you scroll and its date slip fills up](docs/story.webp) | ![Book covers with how many copies are free](docs/books.webp) |
-| **My books** | **The desk** |
-| ![Due-date slips for borrowed books](docs/my-books.webp) | ![Books out now, with late fees](docs/desk.webp) |
-
-![The admin dashboard: loans in the last 14 days and the most borrowed books](docs/dashboard.webp)
+| ![Two pages of Alice's Adventures in Wonderland side by side](docs/reader.webp) | ![Shelves of ebooks grouped by kind](docs/ebooks.webp) |
+| **Night page, with words selected** | **Audiobook player** (with a sample recording) |
+| ![The night colours with the highlight menu open](docs/highlight.webp) | ![Chapter, speed and sleep timer](docs/audiobook.webp) |
+| **A library and your card** | **My cards and books** |
+| ![One library's books and a digital card](docs/library.webp) | ![Library cards and due dates](docs/my-books.webp) |
+| **The desk** | **The dashboard** |
+| ![Lending by card number, and books out now](docs/desk.webp) | ![Loans in the last 14 days and the most borrowed books](docs/dashboard.webp) |
 
 ## How it is built
 
@@ -29,26 +39,44 @@ A library website where people borrow books, wait their turn in a fair queue and
 
 ```mermaid
 erDiagram
+    LIBRARY ||--o{ BOOK : owns
+    LIBRARY ||--o{ MEMBERSHIP : "has members"
+    LIBRARY |o--o{ USER : employs
+    USER ||--o{ MEMBERSHIP : "holds cards"
     USER ||--o{ LOAN : borrows
     USER ||--o{ QUEUE_ENTRY : "waits in"
     BOOK ||--o{ LOAN : "is lent as"
     BOOK ||--o{ QUEUE_ENTRY : "has waiting"
-    USER { string role "member, librarian or admin" }
-    BOOK { int total_copies }
+    USER ||--o{ PLACE : "stopped at"
+    USER ||--o{ MARK : highlights
     LOAN { date due_on
            date returned_on "empty while it is out"
            int fee_paise }
     QUEUE_ENTRY { string status "waiting, ready, done or left"
                   date hold_until }
+    PLACE { string kind "read or listen"
+            int part "chapter"
+            float position }
+    MARK { string kind "bookmark or highlight"
+           string quote
+           string note }
 ```
 
-### Three decisions worth knowing
+### Decisions worth knowing
 
-1. **Two people cannot borrow the same last copy.** `services.py` locks the book's row with `select_for_update()` before it counts free copies, so the second request waits and then sees none are left.
-2. **The queue cannot be jumped.** When a copy comes back it is kept aside for the first person waiting for 2 days, and they get an email. If they do not collect it, it moves to the next person.
-3. **Money is a whole number of paise.** Late fees are ₹2 a day, stored as 200, so there are no rounding errors.
+1. **Libraries cannot see each other's data.** Every staff request is filtered by the library that person works at. A librarian who asks for another library's loan gets a 404.
+2. **Two people cannot borrow the same last copy.** `services.py` locks the book's row with `select_for_update()` before it counts free copies, so the second request waits and then sees none are left.
+3. **The queue cannot be jumped.** When a copy comes back it is kept aside for the first person waiting for 2 days, and they get an email. If they do not collect it, it moves to the next person.
+4. **Money is a whole number of paise.** Late fees are ₹2 a day, stored as 200, so there are no rounding errors.
+5. **Pages are CSS columns.** The reader flows a chapter into columns as tall as the screen and slides sideways. It saves the paragraph, not the page number, so your place survives a new text size or a different phone.
+6. **Other sites can fail.** Each outside call has a time limit, and the page says plainly when a service is not answering.
 
-All the library's rules are in [`backend/library/services.py`](backend/library/services.py). Views only check who is asking and pass the work on.
+| File | What is in it |
+| --- | --- |
+| [`services.py`](backend/library/services.py) | Every library rule |
+| [`importer.py`](backend/library/importer.py) | Loading a book list from CSV |
+| [`booktext.py`](backend/library/booktext.py) | Splitting a plain text book into chapters |
+| [`frontend/src/reader`](frontend/src/reader) | The reader: pages, highlights, read aloud |
 
 ## Run it on your computer
 
@@ -101,7 +129,7 @@ cd backend
 .venv\Scripts\python manage.py test
 ```
 
-23 tests cover borrowing, the queue, late fees, emails, roles and what happens when Project Gutenberg is down.
+45 tests cover borrowing, the queue, late fees, emails, roles, keeping libraries apart, loading CSV files, opening all 142 stored books, highlights, and what happens when an outside service is down.
 
 ## Emails
 
@@ -109,8 +137,12 @@ With `EMAIL_HOST` empty, emails are printed in the server window. Fill in the ma
 
 ## About this version
 
-This is a January 2027 rebuild of a library project I first made in 2025. I built it with Claude Code.
+I first made this project in December 2025. This version is from January 2027, and I built it with Claude Code.
 
 Not done yet: it is not hosted anywhere, and there is no online payment for late fees.
 
-Ebooks come from [Project Gutenberg](https://www.gutenberg.org) through the [Gutendex](https://gutendex.com) API, which needs no key. Older books are free of copyright in the United States; check the rules in your own country.
+The sample libraries are invented.
+
+## Where the books come from
+
+No API keys are needed. Ebooks come from [Project Gutenberg](https://www.gutenberg.org), searched through [Gutendex](https://gutendex.com) and downloaded from [GITenberg](https://github.com/GITenberg). Audiobooks are recorded by volunteers at [LibriVox](https://librivox.org). Word meanings come from [dictionaryapi.dev](https://dictionaryapi.dev). Older books are free of copyright in the United States; check the rules in your own country.
