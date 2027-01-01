@@ -1,8 +1,8 @@
 import { useRef } from 'react';
 import { Link } from 'react-router-dom';
 
-import Cover from './Cover.jsx';
 import Icon from './Icon.jsx';
+import { Tile } from './Tile.jsx';
 
 // One shelf of ebooks that scrolls sideways.
 export default function BookRow({ name, books }) {
@@ -19,11 +19,7 @@ export default function BookRow({ name, books }) {
       <ul ref={row}>
         {books.map(book => (
           <li key={book.id}>
-            <Link className="tile" to={`/ebooks/${book.id}`}>
-              <Cover {...book} image={book.cover} />
-              <strong>{book.title}</strong>
-              <span>{book.author}</span>
-            </Link>
+            <Tile to={`/ebooks/${book.id}`} book={book} image={book.cover} />
           </li>
         ))}
       </ul>

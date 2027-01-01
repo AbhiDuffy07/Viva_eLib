@@ -12,6 +12,7 @@ export default function MiniPlayer() {
   return (
     <aside className="mini" aria-label="Audiobook player">
       <span className="mini-line" style={{ '--part': length ? time / length : 0 }} />
+      <span className={playing ? 'bars on' : 'bars'} aria-hidden="true"><i /><i /><i /><i /><i /></span>
       <Link to={`/audiobooks/${book.id}`}>
         <strong>{book.title}</strong>
         <span>{problem || `${book.sections[part].title}, ${clock(time)}`}</span>

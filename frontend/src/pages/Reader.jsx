@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
 import Icon from '../components/Icon.jsx';
+import Loading from '../components/Loading.jsx';
 import { readingTime } from '../format.js';
 import { useApi } from '../hooks.js';
 import { localPlace, savePlace } from '../places.js';
@@ -35,7 +36,7 @@ export default function Reader() {
       </main>
     );
   }
-  if (!book) return <main className="reader theme-paper"><p className="reader-wait" role="status">Opening the book…</p></main>;
+  if (!book) return <main className="reader theme-paper"><div className="reader-wait"><Loading>Opening the book…</Loading></div></main>;
   return <OpenBook key={id} book={book} />;
 }
 
@@ -266,7 +267,7 @@ function OpenBook({ book }) {
               ))}
             </article>
           )}
-          {!chapter && !failed && <p className="reader-wait" role="status">Opening the book…</p>}
+          {!chapter && !failed && <div className="reader-wait"><Loading>Opening the book…</Loading></div>}
         </div>
         <button className="turn" onClick={() => turn(1)} disabled={part === book.chapters.length - 1 && page === pages.pages - 1}><Icon name="next" /><span className="hidden">Next page</span></button>
       </div>

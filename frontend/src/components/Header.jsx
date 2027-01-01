@@ -1,6 +1,7 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '../auth.jsx';
+import Logo from './Logo.jsx';
 
 const READING = /^\/(ebooks|audiobooks|my-shelf|my-notes)/;
 const LIBRARY = /^\/(libraries|books|my-books|desk|dashboard)/;
@@ -16,7 +17,7 @@ export default function Header() {
   return (
     <header className="header">
       <div className="header-main">
-        <NavLink to="/" className="brand">Viva eLib</NavLink>
+        <NavLink to="/" className="brand"><Logo /></NavLink>
         <nav aria-label="Main">
           <NavLink to="/libraries" className={half === 'library' ? 'active' : ''}>Library</NavLink>
           <NavLink to="/ebooks" className={half === 'reading' ? 'active' : ''}>Read and listen</NavLink>

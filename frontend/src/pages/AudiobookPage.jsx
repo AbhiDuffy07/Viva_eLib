@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
-import Cover from '../components/Cover.jsx';
+import BookStage from '../components/BookStage.jsx';
 import Icon from '../components/Icon.jsx';
+import Loading from '../components/Loading.jsx';
 import Notice from '../components/Notice.jsx';
 import { clock, hours } from '../format.js';
 import { useApi } from '../hooks.js';
@@ -15,12 +16,16 @@ export default function AudiobookPage() {
   const { id } = useParams();
   const { data: book, error } = useApi(`audiobooks/${id}`);
   const player = usePlayer();
+  const seen = useLocation().state?.book;
   useEffect(() => {
     document.querySelector('.chapters [aria-current]')?.scrollIntoView({ block: 'nearest' });
   }, [player.part]);
 
   if (error) return <main className="page"><h1>This audiobook did not open</h1><Notice bad={error.message} /><Link to="/audiobooks">All audiobooks</Link></main>;
-  if (!book) return <main className="page"><p role="status">Asking LibriVox…</p></main>;
+  if (!book) {
+    if (!seen) return <main className="page"><Loading>Asking LibriVox…</Loading></main>;
+    return <main className="detail"><BookStage book={seen} image={seen.image} square><h1>{seen.title}</h1><p className="by">{seen.author}</p><Loading>Asking LibriVox…</Loading></BookStage></main>;
+  }
   if (!book.sections.length) return <main className="page"><h1>{book.title}</h1><p>This recording has no files to play. Try another one.</p><Link to="/audiobooks">All audiobooks</Link></main>;
 
   const open = player.book?.id === book.id;
@@ -36,9 +41,8 @@ export default function AudiobookPage() {
   }
 
   return (
-    <main className="page book-page audio-page">
-      <Cover {...book} image={book.cover} />
-      <div>
+    <main className={playing ? 'detail playing' : 'detail'}>
+      <BookStage book={book} image={book.cover} square extra={<span className="bars" aria-hidden="true"><i /><i /><i /><i /><i /><i /><i /></span>}>
         <h1>{book.title}</h1>
         <p className="by">{book.author}</p>
         <section className="player" aria-label="Player">
@@ -70,6 +74,8 @@ export default function AudiobookPage() {
           </div>
         </section>
         <Notice bad={open && player.problem} />
+      </BookStage>
+      <div className="detail-rest">
         <h2>Chapters</h2>
         <p>{book.sections.length} chapters, {hours(book.seconds)} in all.</p>
         <ol className="chapters">

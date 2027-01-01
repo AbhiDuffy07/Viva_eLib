@@ -1,16 +1,22 @@
 import { Link, useSearchParams } from 'react-router-dom';
 
 import BookRow from '../components/BookRow.jsx';
-import Cover from '../components/Cover.jsx';
+import Coverflow from '../components/Coverflow.jsx';
+import Loading from '../components/Loading.jsx';
 import Notice from '../components/Notice.jsx';
+import { BookGrid } from '../components/Tile.jsx';
 import { useApi } from '../hooks.js';
 
+const FEATURED = [1342, 2852, 120, 174, 62, 113, 2226, 175, 1257];
 const NUMBER = new Intl.NumberFormat('en-IN');
 
 export default function Ebooks() {
   const [params, setParams] = useSearchParams();
   const shelves = useApi('ebooks/shelves').data;
   const searching = params.has('search') || params.has('topic');
+
+  const all = shelves?.flatMap(s => s.books) ?? [];
+  const featured = FEATURED.map(id => all.find(b => b.id === id)).filter(Boolean);
 
   function submit(event) {
     event.preventDefault();
@@ -20,8 +26,13 @@ export default function Ebooks() {
 
   return (
     <main className="page">
-      <h1>Ebooks</h1>
-      <p className="lead">Free to open and read right here. No card, no due date, no account needed.</p>
+      <div className={searching ? 'banner' : 'banner tall'}>
+        <div>
+          <h1>Ebooks</h1>
+          <p className="lead">Free to open and read right here. No card, no due date, no account needed.</p>
+        </div>
+        {!searching && featured.length > 0 && <Coverflow books={featured} />}
+      </div>
       <form className="filters" role="search" onSubmit={submit} key={`${params} ${!!shelves}`}>
         <label>Title or author<input type="search" name="search" defaultValue={params.get('search') || ''} /></label>
         <label>
@@ -59,19 +70,9 @@ function Results() {
   return (
     <>
       <Notice bad={error?.message} />
-      {!data && !error && <p role="status">Searching…</p>}
+      {!data && !error && <Loading>Searching…</Loading>}
       {data && <p role="status">{data.count ? `${NUMBER.format(data.count)} ${data.count === 1 ? 'book' : 'books'} found` : 'Nothing found. Try the author’s last name.'}</p>}
-      <ul className="grid">
-        {data?.results.map(book => (
-          <li key={book.id}>
-            <Link className="tile" to={`/ebooks/${book.id}`}>
-              <Cover {...book} image={book.cover} />
-              <strong>{book.title}</strong>
-              <span>{book.author}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <BookGrid books={data?.results} to={book => `/ebooks/${book.id}`} />
       {(page > 1 || data?.more) && (
         <div className="actions">
           <button className="button quiet" disabled={page <= 1} onClick={() => goTo(page - 1)}>Previous page</button>

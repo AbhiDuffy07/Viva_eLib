@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import Cover from '../components/Cover.jsx';
+import BookStage from '../components/BookStage.jsx';
 import Notice from '../components/Notice.jsx';
 import { copies, day } from '../format.js';
 import { useApi } from '../hooks.js';
@@ -11,7 +11,10 @@ import { useApi } from '../hooks.js';
 export default function BookPage() {
   const { id } = useParams();
   const { user } = useAuth();
-  const { data: book, error, reload } = useApi(`books/${id}`);
+  const { data, error, reload } = useApi(`books/${id}`);
+  const seen = useLocation().state?.book;
+  const book = data ?? (seen && { ...seen, also_at: [], has_card: null });
+  const [stamp, setStamp] = useState(null); // the due date, just after borrowing
   const [message, setMessage] = useState({});
   const [busy, setBusy] = useState(false);
 
@@ -25,7 +28,11 @@ export default function BookPage() {
     setBusy(false);
     reload();
   }
-  const borrow = () => act('borrow', loan => `Borrowed. Collect it at the desk, and bring it back by ${day(loan.due_on)}.`);
+  const borrow = () =>
+    act('borrow', loan => {
+      setStamp(day(loan.due_on));
+      return `Borrowed. Collect it at the desk, and bring it back by ${day(loan.due_on)}.`;
+    });
   const queue = () => act('queue', entry => `You are number ${entry.place} in the queue. We will email you.`);
 
   async function join() {
@@ -43,9 +50,8 @@ export default function BookPage() {
 
   // Someone whose copy is kept aside sees "all out" here, so they borrow it from My books.
   return (
-    <main className="page book-page">
-      <Cover {...book} />
-      <div>
+    <main className="detail">
+      <BookStage book={book} extra={stamp && <div className="due-pop" aria-hidden="true"><b>Date due</b><span className="stamp">{stamp}</span></div>}>
         <h1>{book.title}</h1>
         <p className="by">{book.author}{book.year && `, ${book.year}`}</p>
         <p className="lead">{book.description}</p>
@@ -60,13 +66,13 @@ export default function BookPage() {
           <p>Free now at {book.also_at.map((b, i) => <span key={b.id}>{i > 0 && ', '}<Link to={`/books/${b.id}`}>{b.library_name}, {b.city}</Link></span>)}.</p>
         )}
         <div className="actions">
-          {!user && <Link className="button" to="/sign-in" state={{ from: `/books/${id}` }}>Sign in to borrow</Link>}
-          {user && !book.has_card && <button className="button" disabled={busy} onClick={join}>Join this library to borrow</button>}
-          {user && book.has_card && book.free_copies > 0 && <button className="button" disabled={busy} onClick={borrow}>Borrow the printed book</button>}
-          {user && book.has_card && !book.free_copies && <button className="button" disabled={busy} onClick={queue}>Join the queue</button>}
-          <Link className="button quiet" to={`/libraries/${book.library}`}>All books here</Link>
+          {!user && <Link className="button gold" to="/sign-in" state={{ from: `/books/${id}` }}>Sign in to borrow</Link>}
+          {user && book.has_card === false && <button className="button gold" disabled={busy} onClick={join}>Join this library to borrow</button>}
+          {user && book.has_card && book.free_copies > 0 && <button className="button gold" disabled={busy} onClick={borrow}>Borrow the printed book</button>}
+          {user && book.has_card && !book.free_copies && <button className="button gold" disabled={busy} onClick={queue}>Join the queue</button>}
+          <Link className="button clear" to={`/libraries/${book.library}`}>All books here</Link>
         </div>
-      </div>
+      </BookStage>
     </main>
   );
 }

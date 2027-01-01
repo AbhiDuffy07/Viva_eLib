@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '../auth.jsx';
+import { clothFor } from '../components/Cover.jsx';
 import Notice from '../components/Notice.jsx';
 import { useApi } from '../hooks.js';
 
@@ -10,8 +11,10 @@ export default function Libraries() {
   const { data, error } = useApi(`libraries?${params}`);
   return (
     <main className="page">
-      <h1>Which library are you visiting?</h1>
-      <p className="lead">Pick it, join online instead of filling in a paper form, and borrow its printed books.</p>
+      <div className="banner">
+        <h1>Which library are you visiting?</h1>
+        <p className="lead">Pick it, join online instead of filling in a paper form, and borrow its printed books.</p>
+      </div>
       <form className="filters" role="search" onSubmit={e => e.preventDefault()}>
         <label>
           Library or city
@@ -27,6 +30,10 @@ export default function Libraries() {
               <h2>{l.name}</h2>
               <p>{l.address && `${l.address}, `}{l.city}</p>
               <p>{l.titles} titles, {l.copies} copies</p>
+              {/* One spine for each title, as many as fit. */}
+              <span className="mini-shelf" aria-hidden="true">
+                {Array.from({ length: Math.min(l.titles, 34) }, (_, i) => <i key={i} className={`cloth-${clothFor(i * 5 + l.id)}`} style={{ '--tall': `${62 + ((i * 29 + l.id * 7) % 38)}%`, '--i': i }} />)}
+              </span>
             </Link>
           </li>
         ))}

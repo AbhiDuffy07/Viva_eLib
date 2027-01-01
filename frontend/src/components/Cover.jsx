@@ -6,11 +6,13 @@ import { useState } from 'react';
 const CLOTHS = ['green', 'oxblood', 'blue', 'mustard', 'plum', 'teal'];
 export const clothFor = id => CLOTHS[id % CLOTHS.length];
 
+export const gutenbergCover = id => `https://www.gutenberg.org/cache/epub/${id}/pg${id}.cover.medium.jpg`;
 // Open Library finds a printed book's cover by ISBN. default=false means "say so if there is none".
 const byIsbn = isbn => `https://covers.openlibrary.org/b/isbn/${isbn}-L.jpg?default=false`;
+export const coverOf = ({ cover, isbn }) => cover || (isbn ? byIsbn(isbn) : null);
 
 export default function Cover({ id, title, author, image, isbn }) {
-  const src = image || (isbn && byIsbn(isbn));
+  const src = coverOf({ cover: image, isbn });
   const [loaded, setLoaded] = useState(null); // the address that loaded, so a new book starts again
   return (
     <div className={`cover cloth-${clothFor(id)}`} aria-hidden="true">

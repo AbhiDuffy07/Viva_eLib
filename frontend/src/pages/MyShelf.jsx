@@ -16,7 +16,7 @@ export default function MyShelf() {
     <ul className="started">
       {places.map(p => (
         <li key={p.item_id}>
-          <Link to={to(p)} className="tile"><Cover id={p.item_id} title={p.title} author={p.author} image={p.cover} /></Link>
+          <Link to={to(p)} className="tile" aria-label={p.title}><Cover id={p.item_id} title={p.title} author={p.author} image={p.cover} /></Link>
           <div>
             <h3>{p.title}</h3>
             <p>{p.author}</p>

@@ -73,7 +73,7 @@ def _looks_like_a_title(text):
 
 def _capitals(block):
     line = block.strip().strip("_")
-    is_title = line.isupper() and 3 < len(line) <= MAX_TITLE and line[0].isalpha()
+    is_title = line.isupper() and 3 < len(line) <= MAX_TITLE and line[0].isalpha() and not line.startswith(("FOOTNOTE", "GRAPHIC"))
     return line if is_title and "\n" not in line else None
 
 

@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 
 import { useAuth } from './auth.jsx';
+import Footer from './components/Footer.jsx';
 import Header from './components/Header.jsx';
 import MiniPlayer from './components/MiniPlayer.jsx';
 import Account from './pages/Account.jsx';
@@ -68,6 +69,7 @@ export default function App() {
 
         <Route path="*" element={<main className="page"><h1>No page here</h1><Link to="/">Go to the home page</Link></main>} />
       </Routes>
+      {!reading && <Footer />}
       {!reading && <MiniPlayer />}
     </>
   );

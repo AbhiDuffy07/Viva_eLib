@@ -3,9 +3,9 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 
 import { api } from '../api.js';
 import { useAuth } from '../auth.jsx';
-import Cover from '../components/Cover.jsx';
 import LibraryCard from '../components/LibraryCard.jsx';
 import Notice from '../components/Notice.jsx';
+import { BookGrid } from '../components/Tile.jsx';
 import { useApi } from '../hooks.js';
 
 function availability(book) {
@@ -40,7 +40,7 @@ export default function Books() {
   if (library.error) return <main className="page"><Notice bad={library.error.message} /><Link to="/libraries">All libraries</Link></main>;
   return (
     <main className="page">
-      <div className="library-head">
+      <div className="banner library-head">
         <div>
           <h1>{library.data?.name ?? '…'}</h1>
           <p className="lead">{library.data && [library.data.address, library.data.city].filter(Boolean).join(', ')}</p>
@@ -63,18 +63,9 @@ export default function Books() {
       </form>
       <Notice bad={error?.message} />
       {data?.count === 0 && <p>No book matches that. Try fewer letters, or another kind.</p>}
-      <ul className="grid">
-        {data?.results.map(book => (
-          <li key={book.id}>
-            <Link to={`/books/${book.id}`} className="tile">
-              <Cover {...book} />
-              <strong>{book.title}</strong>
-              <span>{book.author}</span>
-              <span className={book.free_copies ? 'free' : 'out'}>{availability(book)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
+      <BookGrid books={data?.results} to={book => `/books/${book.id}`}>
+        {book => <span className={book.free_copies ? 'free' : 'out'}>{availability(book)}</span>}
+      </BookGrid>
       {(data?.previous || data?.next) && (
         <div className="actions">
           <button className="button quiet" disabled={!data.previous} onClick={() => goTo(page - 1)}>Previous page</button>
@@ -90,7 +81,7 @@ function Card({ library }) {
   const { user, ready } = useAuth();
   const { pathname } = useLocation();
   if (!ready) return null;
-  if (!user) return <Link className="button" to="/sign-in" state={{ from: pathname }}>Sign in to join</Link>;
+  if (!user) return <Link className="button gold" to="/sign-in" state={{ from: pathname }}>Sign in to join</Link>;
   return <MyCard library={library} />;
 }
 
@@ -101,6 +92,6 @@ function MyCard({ library }) {
   const card = data?.find(c => String(c.library) === library);
   const join = () => api(`libraries/${library}/join`, { method: 'POST' }).then(reload, problem => setError(problem.message));
   if (!data) return null;
-  if (!card) return <div><button className="button" onClick={join}>Join this library</button><Notice bad={error} /></div>;
+  if (!card) return <div><button className="button gold" onClick={join}>Join this library</button><Notice bad={error} /></div>;
   return <LibraryCard card={card} name={user.first_name || user.username} />;
 }
