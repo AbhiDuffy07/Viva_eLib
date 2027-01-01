@@ -51,13 +51,16 @@ def get(number):
     return _numbers().get(number)
 
 
-def find(text="", topic=""):
-    """Every book that has all the words. Titles that start with the words come first."""
+def find(text="", topic="", always=()):
+    """Every book that has all the words, with the numbers in `always` counted in the topic too.
+
+    Titles that start with the words come first.
+    """
     words, letter = _plain(text).split(), TOPICS.get(topic, "")
     found = [
         e
         for e in entries()
-        if letter in e.topics
+        if (letter in e.topics or e.id in always)
         and all(word in e.plain for word in words)
         and (words or e.language == "en")  # browsing shows English, a search shows every language
     ]

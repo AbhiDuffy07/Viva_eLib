@@ -2,6 +2,8 @@
 
 One app for any library. Join a library online instead of on paper, borrow its printed books, and let the app keep track of them. It also has a separate reading room with free ebooks and audiobooks.
 
+**Try it:** https://viva-elib.onrender.com (a free server, so the first page can take about a minute)
+
 ![The home page: a shelf where every spine is a real book in the database](docs/home.webp)
 
 ## Two separate halves

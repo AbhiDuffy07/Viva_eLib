@@ -377,7 +377,8 @@ class ReadingTest(LibraryTest):
     def test_a_kind_starts_with_its_own_stored_shelf(self):
         data = self.client.get("/api/ebooks?topic=Detective stories").data
         self.assertEqual(data["results"][0]["shelf"], "Detective stories")
-        self.assertGreater(data["count"], len(ebooks.shelves()[1]["books"]))
+        shelf = ebooks.shelves()[1]["books"]
+        self.assertEqual({b["id"] for b in data["results"][: len(shelf)]}, {b["id"] for b in shelf})
 
     def test_a_visitor_can_read_a_stored_book_with_no_internet(self):
         with patch("library.ebooks.httpx.get", side_effect=httpx.ConnectError("offline")):

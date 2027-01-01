@@ -26,7 +26,7 @@ GUTENBERG = "https://www.gutenberg.org/cache/epub/{number}/pg{number}.txt"
 MIRROR = "https://raw.githubusercontent.com/GITenberg/{repo}/master/{file}"
 PAGE_SIZE = 24
 MAX_TEXT_BYTES = 12_000_000
-PARSER_VERSION = 2  # raise this when booktext.py changes, so saved books are split again
+PARSER_VERSION = 3  # raise this when booktext.py changes, so saved books are split again
 HEADERS = {"User-Agent": "Viva-eLib/1.0 (student library project)"}
 
 TOPICS = catalogue.TOPICS
@@ -44,7 +44,11 @@ def _cover(number):
 @lru_cache
 def built_in():
     books = json.loads((TEXTS / "index.json").read_text(encoding="utf-8"))
-    return {b["id"]: {**b, "cover": _cover(b["id"]), "built_in": True} for b in books}
+    # Project Gutenberg has no scan of some old covers, only a computer pattern. Those keep our drawn one.
+    return {
+        b["id"]: {**b, "cover": None if b.pop("drawn_cover", False) else _cover(b["id"]), "built_in": True}
+        for b in books
+    }
 
 
 @lru_cache
@@ -67,8 +71,9 @@ def shelves():
 
 def search(text="", topic="", page=1):
     """The stored classics first, then the rest of Project Gutenberg."""
-    found = catalogue.find(text.strip()[:80], topic)
-    found.sort(key=lambda e: e.id not in built_in() or (topic in TOPICS and built_in()[e.id]["shelf"] != topic))
+    shelf = {n for n, b in built_in().items() if not topic or b["shelf"] == topic}
+    found = catalogue.find(text.strip()[:80], topic, shelf)
+    found.sort(key=lambda e: e.id not in shelf)
     start = (page - 1) * PAGE_SIZE
     return {
         "count": len(found),

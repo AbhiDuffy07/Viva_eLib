@@ -22,7 +22,7 @@ export default function Ebooks() {
     <main className="page">
       <h1>Ebooks</h1>
       <p className="lead">Free to open and read right here. No card, no due date, no account needed.</p>
-      <form className="filters" role="search" onSubmit={submit} key={params.toString()}>
+      <form className="filters" role="search" onSubmit={submit} key={`${params} ${!!shelves}`}>
         <label>Title or author<input type="search" name="search" defaultValue={params.get('search') || ''} /></label>
         <label>
           Kind
