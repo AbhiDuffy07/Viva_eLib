@@ -1,5 +1,6 @@
 """Fills an empty database with two made-up libraries, their books, staff, readers and loans."""
 
+import os
 from datetime import timedelta
 
 from django.conf import settings
@@ -9,7 +10,8 @@ from django.utils import timezone
 
 from library.models import Book, Library, Loan, Membership, QueueEntry, User
 
-PASSWORD = "reading-room-7"  # sample accounts on your own machine only
+# Everyone can read this one, so it is only for your own computer. Online, set DEMO_PASSWORD.
+LOCAL_PASSWORD = "reading-room-7"
 
 BOOKS = [
     # title, author, genre, year, copies, description
@@ -44,6 +46,39 @@ BOOKS = [
     ("The Time Machine", "H. G. Wells", "Classics", 1895, 1, "An inventor visits the year 802,701 and does not like what he finds."),
     ("Dracula", "Bram Stoker", "Classics", 1897, 1, "A solicitor's business trip goes badly."),
 ]
+# One edition of each book, so the site can show its cover.
+ISBNS = {
+    "Introduction to Algorithms": "9780262033848",
+    "Clean Code": "9780132350884",
+    "Database System Concepts": "9780078022159",
+    "Operating System Concepts": "9781118063330",
+    "Computer Networks": "9780132126953",
+    "Designing Data-Intensive Applications": "9781449373320",
+    "The Pragmatic Programmer": "9780201616224",
+    "Malgudi Days": "9780143039655",
+    "The God of Small Things": "9780812979657",
+    "The White Tiger": "9781416562603",
+    "Midnight's Children": "9780812976533",
+    "The Alchemist": "9780061122415",
+    "1984": "9780451524935",
+    "To Kill a Mockingbird": "9780061120084",
+    "Foundation": "9780553293357",
+    "Dune": "9780441172719",
+    "The Martian": "9780553418026",
+    "Wings of Fire": "9788173711466",
+    "The Story of My Experiments with Truth": "9780807059098",
+    "Steve Jobs": "9781451648539",
+    "India After Gandhi": "9780060958589",
+    "Sapiens": "9780062316097",
+    "A Brief History of Time": "9780553380163",
+    "The Code Book": "9780385495325",
+    "Pride and Prejudice": "9780141439518",
+    "Dracula": "9780141439846",
+    "The Time Machine": "9780141439976",
+    "The Jungle Book": "9780141325293",
+    "Gitanjali": "9780684839349",
+    "The Adventures of Sherlock Holmes": "9780140439076",
+}
 LIBRARIES = [
     # Invented names. Most sample books are in the first one.
     ("Riverside College Library", "Bengaluru", "Block B, ground floor"),
@@ -87,8 +122,9 @@ class Command(BaseCommand):
 
     @transaction.atomic
     def handle(self, *args, **options):
-        if not settings.DEBUG:
-            raise CommandError("Sample accounts have a known password, so this needs DEBUG=1.")
+        password = os.getenv("DEMO_PASSWORD") or (LOCAL_PASSWORD if settings.DEBUG else None)
+        if not password:
+            raise CommandError("Set DEMO_PASSWORD, or DEBUG=1 on your own computer.")
         if Book.objects.exists() or User.objects.exists():
             raise CommandError("The database already has data. Nothing was changed.")
 
@@ -99,14 +135,14 @@ class Command(BaseCommand):
             Book.objects.bulk_create(
                 Book(
                     library=library, title=t, author=a, genre=g, year=y, description=d,
-                    total_copies=copies_of[t] if copies_of else c,
+                    total_copies=copies_of[t] if copies_of else c, isbn=ISBNS.get(t, ""),
                 )
                 for t, a, g, y, c, d in BOOKS
                 if copies_of is None or t in copies_of
             )
         for username, name, role, works_at, cards in PEOPLE:
             user = User.objects.create_user(
-                username, f"{username}@example.com", PASSWORD, first_name=name, role=role,
+                username, f"{username}@example.com", password, first_name=name, role=role,
                 library=None if works_at is None else libraries[works_at],
             )
             Membership.objects.bulk_create(Membership(library=libraries[i], user=user) for i in cards)
@@ -126,5 +162,5 @@ class Command(BaseCommand):
         QueueEntry.objects.create(book=books["The Martian"], user=people["ravi"])
         self.stdout.write(
             "Added 2 sample libraries. Sign in as admin, librarian, asha, or lakeview. "
-            f"Password for all: {PASSWORD}"
+            + (f"Password for all: {password}" if settings.DEBUG else "")
         )

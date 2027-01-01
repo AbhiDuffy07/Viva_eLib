@@ -1,6 +1,7 @@
 from django.contrib.auth.password_validation import validate_password
 from rest_framework import serializers
 
+from . import isbn
 from .models import Book, Library, Loan, Mark, Membership, Place, QueueEntry, User
 
 
@@ -50,13 +51,19 @@ class BookSerializer(serializers.ModelSerializer):
     free_copies = serializers.IntegerField(read_only=True)
     waiting = serializers.IntegerField(read_only=True)
     library_name = serializers.CharField(source="library.name", read_only=True)
+    isbn = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+    def validate_isbn(self, text):
+        if text.strip() and not isbn.clean(text):
+            raise serializers.ValidationError("This ISBN has a wrong digit. Check the back of the book.")
+        return isbn.clean(text)
 
     class Meta:
         model = Book
         read_only_fields = ["library"]
         fields = [
             "id", "library", "library_name", "title", "author", "genre", "year", "description",
-            "total_copies", "free_copies", "waiting",
+            "isbn", "total_copies", "free_copies", "waiting",
         ]
 
 

@@ -73,6 +73,7 @@ class Book(models.Model):
     genre = models.CharField(max_length=40, db_index=True)
     year = models.PositiveSmallIntegerField(null=True, blank=True)
     description = models.TextField(blank=True)
+    isbn = models.CharField(max_length=13, blank=True)  # finds the cover picture
     total_copies = models.PositiveSmallIntegerField(default=1, validators=[MinValueValidator(1)])
 
     class Meta:

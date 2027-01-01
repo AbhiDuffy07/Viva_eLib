@@ -122,6 +122,10 @@ Open http://localhost:5173.
 
 No MySQL on this computer? Set `DB_ENGINE=sqlite` in `.env` to try it with a simple file instead.
 
+## Putting it online
+
+The `Dockerfile` builds the website and the API into one container. Set `DEMO_PASSWORD` for the sample accounts. The online demo uses SQLite with sample data that is made again on every restart, because a free server keeps no files. For a real library, run it with MySQL.
+
 ## Tests
 
 ```powershell
@@ -129,7 +133,7 @@ cd backend
 .venv\Scripts\python manage.py test
 ```
 
-45 tests cover borrowing, the queue, late fees, emails, roles, keeping libraries apart, loading CSV files, opening all 142 stored books, highlights, and what happens when an outside service is down.
+48 tests cover borrowing, the queue, late fees, emails, roles, keeping libraries apart, loading CSV files, opening all 142 stored books, highlights, and what happens when an outside service is down.
 
 ## Emails
 
@@ -145,4 +149,4 @@ The sample libraries are invented.
 
 ## Where the books come from
 
-No API keys are needed. Ebooks come from [Project Gutenberg](https://www.gutenberg.org), searched through [Gutendex](https://gutendex.com) and downloaded from [GITenberg](https://github.com/GITenberg). Audiobooks are recorded by volunteers at [LibriVox](https://librivox.org). Word meanings come from [dictionaryapi.dev](https://dictionaryapi.dev). Older books are free of copyright in the United States; check the rules in your own country.
+No API keys are needed. Ebooks come from [Project Gutenberg](https://www.gutenberg.org), searched through [Gutendex](https://gutendex.com) and downloaded from [GITenberg](https://github.com/GITenberg). Ebook covers come from Project Gutenberg and printed book covers from [Open Library](https://openlibrary.org). Audiobooks are recorded by volunteers at [LibriVox](https://librivox.org). Word meanings come from [dictionaryapi.dev](https://dictionaryapi.dev). Older books are free of copyright in the United States; check the rules in your own country.

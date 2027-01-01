@@ -15,6 +15,9 @@ SECRET_KEY = os.getenv("SECRET_KEY", "")
 if not SECRET_KEY:
     raise ImproperlyConfigured("Set SECRET_KEY in backend/.env (copy .env.example first).")
 ALLOWED_HOSTS = ["localhost", "127.0.0.1"]
+if host := os.getenv("RENDER_EXTERNAL_HOSTNAME"):  # set by Render when the site is online
+    ALLOWED_HOSTS.append(host)
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 INSTALLED_APPS = [
     "django.contrib.auth",
@@ -26,8 +29,20 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.middleware.common.CommonMiddleware",
 ]
+# Online, Django also hands out the built website. While developing, Vite does that instead.
+WEBSITE = BASE_DIR.parent / "frontend" / "dist"
+if WEBSITE.is_dir():
+    WHITENOISE_ROOT = WEBSITE
+    WHITENOISE_INDEX_FILE = True
+
+
+def WHITENOISE_IMMUTABLE_FILE_TEST(path, url):  # Vite puts a new code in the name after each change
+    return url.startswith("/assets/")
+
+
 ROOT_URLCONF = "viva.urls"
 AUTH_USER_MODEL = "library.User"
 

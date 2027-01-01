@@ -29,7 +29,7 @@ MIRROR = "https://raw.githubusercontent.com/GITenberg/{repo}/master/{file}"
 TIMEOUT_SECONDS = 8
 CACHE_SECONDS = 60 * 60
 MAX_TEXT_BYTES = 12_000_000
-PARSER_VERSION = 1  # raise this when booktext.py changes, so saved books are split again
+PARSER_VERSION = 2  # raise this when booktext.py changes, so saved books are split again
 HEADERS = {"User-Agent": "Viva-eLib/1.0 (student library project)"}
 
 # What a reader sees, and the word Gutendex looks for in a book's subjects.
@@ -50,10 +50,15 @@ class NotAvailable(Exception):
     """The text could not be loaded. The message is written for the reader."""
 
 
+def _cover(number):
+    """Project Gutenberg's own cover picture. The browser loads it, and falls back to a drawn one."""
+    return f"https://www.gutenberg.org/cache/epub/{number}/pg{number}.cover.medium.jpg"
+
+
 @lru_cache
 def built_in():
     books = json.loads((TEXTS / "index.json").read_text(encoding="utf-8"))
-    return {b["id"]: {**b, "cover": None, "built_in": True} for b in books}
+    return {b["id"]: {**b, "cover": _cover(b["id"]), "built_in": True} for b in books}
 
 
 @lru_cache
@@ -203,6 +208,6 @@ def _about(number, text):
         "id": number,
         "title": title[1].strip() if title else f"Book {number}",
         "author": author[1].strip() if author else "Unknown author",
-        "cover": f"https://www.gutenberg.org/cache/epub/{number}/pg{number}.cover.medium.jpg",
+        "cover": _cover(number),
         "built_in": False,
     }

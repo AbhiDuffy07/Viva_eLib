@@ -5,7 +5,7 @@ import io
 
 from django.db import transaction
 
-from . import services
+from . import isbn, services
 from .models import Book
 
 MAX_LETTERS = 2_000_000
@@ -18,6 +18,7 @@ COLUMNS = {
     "year": ("year", "published"),
     "copies": ("copies", "total copies", "quantity", "qty", "count"),
     "description": ("description", "about"),
+    "isbn": ("isbn", "isbn13", "isbn 13", "isbn-13", "isbn10"),
 }
 
 
@@ -86,6 +87,8 @@ def _read(row):
         "year": _number(row["year"], "year", 1, 2100) if row["year"] else None,
         "total_copies": _number(row["copies"], "number of copies", 1, 999) if row["copies"] else 1,
         "description": row["description"][:2000],
+        # Excel often ruins long numbers. A missing cover is better than a refused book.
+        "isbn": isbn.clean(row["isbn"]),
     }
 
 

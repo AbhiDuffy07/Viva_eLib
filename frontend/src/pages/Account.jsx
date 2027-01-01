@@ -30,6 +30,7 @@ export default function Account({ isNew }) {
   return (
     <main className="page narrow">
       <h1>{isNew ? 'Create an account' : 'Sign in'}</h1>
+      {isNew && import.meta.env.VITE_DEMO && <p>This is a demo. Every account and everything in it is erased when the server restarts.</p>}
       <Notice bad={error} />
       <form className="form" onSubmit={submit} key={String(isNew)}>
         {isNew && <label>First name<input name="first_name" required autoComplete="given-name" /></label>}

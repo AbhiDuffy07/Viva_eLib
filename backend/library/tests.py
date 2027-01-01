@@ -2,12 +2,14 @@
 
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import httpx
 from django.core import mail
 from django.core.cache import cache
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.test import SimpleTestCase, override_settings
 from django.utils import timezone
 from rest_framework.test import APIClient, APITestCase
@@ -306,6 +308,14 @@ class ImportTest(LibraryTest):
         self.assertEqual((reply.data["added"], reply.data["updated"]), (0, 1))
         self.assertEqual(len(mail.outbox), 1)  # the new copy went to Ravi
 
+    def test_an_isbn_brings_the_cover_and_a_broken_one_is_left_out(self):
+        self.load("title,author,isbn\nA,X,978-0-14-143951-8\nB,X,9.78014E+12\nC,X,0-8044-2957-X\n")
+        found = dict(Book.objects.filter(author="X").values_list("title", "isbn"))
+        self.assertEqual(found, {"A": "9780141439518", "B": "", "C": "080442957X"})
+        sent = {"title": "D", "author": "X", "genre": "F", "total_copies": 1, "isbn": "9780141439519"}
+        reply = signed_in(self.librarian).post("/api/books", sent)
+        self.assertEqual(reply.status_code, 400)
+
     def test_needs_the_right_columns_and_the_right_person(self):
         self.assertEqual(self.load("a,b\n1,2\n").status_code, 400)
         self.assertEqual(self.load("title,author\nX,Y\n", self.asha).status_code, 403)
@@ -459,3 +469,18 @@ class AudiobookTest(LibraryTest):
             reply = self.client.get("/api/audiobooks?search=emma")
         self.assertEqual(reply.status_code, 503)
         self.assertIn("read aloud", reply.data["detail"])
+
+
+class OnlineTest(APITestCase):
+    def test_every_screen_gets_the_website_but_a_wrong_api_address_does_not(self):
+        with TemporaryDirectory() as folder:
+            (Path(folder) / "index.html").write_text("<title>Viva eLib</title>")
+            with self.settings(WEBSITE=Path(folder)):
+                page = self.client.get("/ebooks/11/read")
+                self.assertIn(b"Viva eLib", b"".join(page.streaming_content))
+                self.assertEqual(self.client.get("/api/nothing-here").status_code, 404)
+
+    def test_sample_accounts_need_their_own_password_online(self):
+        with self.settings(DEBUG=False), patch.dict("os.environ", {"DEMO_PASSWORD": ""}):
+            with self.assertRaises(CommandError):
+                call_command("seed_demo", stdout=StringIO())

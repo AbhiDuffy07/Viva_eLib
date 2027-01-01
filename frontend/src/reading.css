@@ -32,7 +32,7 @@
 .row li { scroll-snap-align: start; }
 .row .tile { font-size: 0.95rem; }
 .row .cover-title { font-size: 1rem; }
-.square .cover-photo, .audio-page .cover-photo { aspect-ratio: 1; }
+.square .cover, .audio-page .cover { aspect-ratio: 1; }
 .chips { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .chips a { display: block; padding: 0.45rem 0.9rem; border: 1.5px solid var(--soft); border-radius: 99px; text-decoration: none; }
 .chips a:hover { background: #d3e0e0; }

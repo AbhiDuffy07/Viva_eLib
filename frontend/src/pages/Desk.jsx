@@ -6,7 +6,7 @@ import Notice from '../components/Notice.jsx';
 import { day, daysUntil, rupees } from '../format.js';
 import { useApi } from '../hooks.js';
 
-const EMPTY = { title: '', author: '', genre: '', year: '', total_copies: 1, description: '' };
+const EMPTY = { title: '', author: '', genre: '', year: '', isbn: '', total_copies: 1, description: '' };
 
 export default function Desk() {
   const { user } = useAuth();
@@ -105,7 +105,7 @@ export default function Desk() {
       </div>
 
       <h2>Load your book list</h2>
-      <p>In Excel, choose Save As, then CSV. The first row needs the headings Title and Author. Kind, Year, Copies and Description are optional.</p>
+      <p>In Excel, choose Save As, then CSV. The first row needs the headings Title and Author. Kind, Year, Copies, ISBN and Description are optional. An ISBN brings the cover picture.</p>
       <label className="button quiet file">Choose a CSV file<input type="file" accept=".csv,text/csv" onChange={loadFile} /></label>
 
       <h2>Add one book</h2>
@@ -115,6 +115,7 @@ export default function Desk() {
         <label>Kind<input required maxLength="40" list="genres" {...field('genre')} /></label>
         <datalist id="genres">{genres?.map(g => <option key={g} value={g} />)}</datalist>
         <label>Year<input type="number" min="1" max="2100" {...field('year')} /></label>
+        <label>ISBN, for the cover<input maxLength="20" inputMode="numeric" {...field('isbn')} /></label>
         <label>Copies<input required type="number" min="1" max="999" {...field('total_copies')} /></label>
         <label className="full">About the book<textarea rows="3" {...field('description')} /></label>
         <button className="button">Add book</button>
