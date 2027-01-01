@@ -1,8 +1,12 @@
+<img src="frontend/public/favicon.svg" width="88" alt="Viva eLib logo: two leaning books that make a V">
+
 # Viva eLib
 
 One app for any library. Join a library online instead of on paper, borrow its printed books, and let the app keep track of them. It also has a separate reading room with free ebooks and audiobooks.
 
-**Try it:** https://viva-elib.onrender.com (a free server, so the first page can take about a minute)
+### [Open the live demo](https://viva-elib.onrender.com)
+
+It runs on a free server, so the first page can take about a minute. You can read and listen without an account. To join a library and borrow, create a free account in the demo.
 
 ![The home page: a 3D shelf where a book slides out and turns to show its cover](docs/home.webp)
 
