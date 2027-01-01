@@ -4,7 +4,7 @@ One app for any library. Join a library online instead of on paper, borrow its p
 
 **Try it:** https://viva-elib.onrender.com (a free server, so the first page can take about a minute)
 
-![The home page: a shelf where every spine is a real book in the database](docs/home.webp)
+![The home page: a 3D shelf where a book slides out and turns to show its cover](docs/home.webp)
 
 ## Two separate halves
 
@@ -25,11 +25,11 @@ One app for any library. Join a library online instead of on paper, borrow its p
 
 | The reader | Ebook shelves |
 | --- | --- |
-| ![Two pages of Alice's Adventures in Wonderland side by side](docs/reader.webp) | ![Shelves of ebooks grouped by kind](docs/ebooks.webp) |
-| **Night page, with words selected** | **Audiobook player** (with a sample recording) |
+| ![Two pages of Alice's Adventures in Wonderland side by side](docs/reader.webp) | ![Featured ebooks on a turning stand](docs/ebooks.webp) |
+| **Night page, with words selected** | **Audiobook player** |
 | ![The night colours with the highlight menu open](docs/highlight.webp) | ![Chapter, speed and sleep timer](docs/audiobook.webp) |
-| **A library and your card** | **My cards and books** |
-| ![One library's books and a digital card](docs/library.webp) | ![Library cards and due dates](docs/my-books.webp) |
+| **One library** | **My cards and books** |
+| ![One library's printed books with their covers](docs/library.webp) | ![Library cards and due dates](docs/my-books.webp) |
 | **The desk** | **The dashboard** |
 | ![Lending by card number, and books out now](docs/desk.webp) | ![Loans in the last 14 days and the most borrowed books](docs/dashboard.webp) |
 
@@ -68,10 +68,11 @@ erDiagram
 
 1. **Libraries cannot see each other's data.** Every staff request is filtered by the library that person works at. A librarian who asks for another library's loan gets a 404.
 2. **Two people cannot borrow the same last copy.** `services.py` locks the book's row with `select_for_update()` before it counts free copies, so the second request waits and then sees none are left.
-3. **The queue cannot be jumped.** When a copy comes back it is kept aside for the first person waiting for 2 days, and they get an email. If they do not collect it, it moves to the next person.
-4. **Money is a whole number of paise.** Late fees are ₹2 a day, stored as 200, so there are no rounding errors.
-5. **Pages are CSS columns.** The reader flows a chapter into columns as tall as the screen and slides sideways. It saves the paragraph, not the page number, so your place survives a new text size or a different phone.
-6. **Other sites can fail.** Each outside call has a time limit, and the page says plainly when a service is not answering.
+3. **The card number is a real barcode.** It is drawn as Code 39, which many library scanners can read.
+4. **The queue cannot be jumped.** When a copy comes back it is kept aside for the first person waiting for 2 days, and they get an email. If they do not collect it, it moves to the next person.
+5. **Money is a whole number of paise.** Late fees are ₹2 a day, stored as 200, so there are no rounding errors.
+6. **Pages are CSS columns.** The reader flows a chapter into columns as tall as the screen and slides sideways. It saves the paragraph, not the page number, so your place survives a new text size or a different phone.
+7. **Other sites can fail.** Each outside call has a time limit, and the page says plainly when a service is not answering.
 
 | File | What is in it |
 | --- | --- |
